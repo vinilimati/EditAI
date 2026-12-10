@@ -1,0 +1,14 @@
+{
+  "manifest_version": "0.3",
+  "name": "editai-premiere",
+  "display_name": "EditAI para Premiere",
+  "version": "0.2.20",
+  "description": "Envia pedidos de marcadores ao painel local do EditAI no Premiere Pro.",
+  "author": { "name": "EditAI" },
+  "server": {
+    "type": "node",
+    "entry_point": "server.cjs",
+    "mcp_config": { "command": "node", "args": ["${__dirname}/server.cjs"] }
+  },
+  "compatibility": { "platforms": ["win32"] }
+}

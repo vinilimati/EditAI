@@ -1,0 +1,52 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { analyzeRenderedWave } from "../src/rendered-wave.js";
+
+test("analisa um WAV PCM estéreo exportado em blocos e devolve tempos da sequência", t => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "editai-wave-"));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const file = path.join(directory, "sequence.wav");
+  const hz = 1000;
+  const bytes = Buffer.alloc(44 + hz * 3 * 4);
+  bytes.write("RIFF", 0);
+  bytes.writeUInt32LE(bytes.length - 8, 4);
+  bytes.write("WAVEfmt ", 8);
+  bytes.writeUInt32LE(16, 16);
+  bytes.writeUInt16LE(1, 20);
+  bytes.writeUInt16LE(2, 22);
+  bytes.writeUInt32LE(hz, 24);
+  bytes.writeUInt32LE(hz * 4, 28);
+  bytes.writeUInt16LE(4, 32);
+  bytes.writeUInt16LE(16, 34);
+  bytes.write("data", 36);
+  bytes.writeUInt32LE(bytes.length - 44, 40);
+  for (let frame = 0; frame < hz * 3; frame++) {
+    if (frame < hz || frame >= hz * 2) bytes.writeInt16LE(16000, 44 + frame * 4 + 2);
+  }
+  fs.writeFileSync(file, bytes);
+  assert.deepEqual(analyzeRenderedWave(fs, file, "natural"), [{ startSeconds: 1.15, endSeconds: 1.85 }]);
+  const extended = Buffer.concat([bytes.subarray(0, 36), Buffer.alloc(24), bytes.subarray(36)]);
+  extended.writeUInt32LE(extended.length - 8, 4);
+  extended.writeUInt32LE(40, 16);
+  extended.writeUInt16LE(0xfffe, 20);
+  extended.writeUInt16LE(22, 36);
+  extended.writeUInt16LE(16, 38);
+  Buffer.from("0100000000001000800000aa00389b71", "hex").copy(extended, 44);
+  fs.writeFileSync(file, extended);
+  assert.deepEqual(analyzeRenderedWave(fs, file, "natural"), [{ startSeconds: 1.15, endSeconds: 1.85 }]);
+  const ds64 = Buffer.alloc(36);
+  ds64.write("ds64");
+  ds64.writeUInt32LE(28, 4);
+  ds64.writeUInt32LE(bytes.length + ds64.length - 8, 8);
+  ds64.writeUInt32LE(bytes.length - 44, 16);
+  const rf64 = Buffer.concat([bytes.subarray(0, 12), ds64, bytes.subarray(12)]);
+  rf64.write("RF64");
+  rf64.writeUInt32LE(0xffffffff, 4);
+  rf64.writeUInt32LE(0xffffffff, 40 + ds64.length);
+  fs.writeFileSync(file, rf64);
+  assert.deepEqual(analyzeRenderedWave(fs, file, "natural", 3), [{ startSeconds: 1.15, endSeconds: 1.85 }]);
+  assert.throws(() => analyzeRenderedWave(fs, file, "natural", 2), { code: "WAV_RANGE_MISMATCH" });
+});

@@ -1,0 +1,15 @@
+/dist/
+/node_modules/
+/attachments/
+*.epr
+*.jsonl
+*.log
+*.p12
+*.pfx
+*.pem
+*.key
+*.zxp
+*.mcpb
+*.exe
+.env
+.env.*

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>EditAI</title>
+  <style>
+    body { padding: 16px; color: #eee; background: #24252a; }
+    label, input, select, textarea, pre { display: block; margin: 8px 0; }
+    input, select, textarea { width: 100%; }
+    textarea { height: 64px; }
+    pre { white-space: pre-wrap; }
+    button { margin: 4px 8px 4px 0; }
+  </style>
+</head>
+<body>
+  <h2>EditAI</h2>
+  <label for="provider">Provedor</label>
+  <select id="provider">
+    <option value="ollama">Ollama local</option>
+    <option value="openai">OpenAI API</option>
+    <option value="anthropic">Anthropic API</option>
+  </select>
+  <label for="model">Modelo</label>
+  <input id="model" type="text">
+  <label for="key" id="key-label">Chave de API</label>
+  <input id="key" type="password">
+  <label for="prompt">Pedido de edição</label>
+  <textarea id="prompt" placeholder="Crie um marcador chamado Revisão aos 5 segundos."></textarea>
+  <button id="plan">Gerar prévia</button>
+  <button id="apply" disabled>Aplicar marcadores</button>
+  <p id="status" role="status"></p>
+  <pre id="preview"></pre>
+  <script src="panel.js"></script>
+</body>
+</html>

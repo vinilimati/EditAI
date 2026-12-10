@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>EditAI</title>
+  <style>
+    body { margin: 0; padding: 16px; background: #191b24; color: #edf0fa; font: 13px "Segoe UI", sans-serif; }
+    h1 { margin: 0; font-size: 23px; letter-spacing: -.04em; }
+    h2 { font-size: 14px; margin: 0 0 10px; }
+    p { line-height: 1.5; margin: 6px 0; }
+    header, .row { display: flex; gap: 8px; justify-content: space-between; align-items: center; flex-wrap: wrap; }
+    .card, details { border: 1px solid #363a50; border-radius: 8px; padding: 12px; margin: 12px 0; background: #222533; }
+    .muted { color: #b4bbd3; }
+    #connection-badge { border: 1px solid #555c78; border-radius: 20px; padding: 4px 9px; font-size: 12px; }
+    #connection-badge[data-state="connected"] { color: #bff6cd; border-color: #57896a; }
+    button { padding: 6px 9px; border: 1px solid #666e90; border-radius: 5px; background: #2d3144; color: #fff; }
+    button:hover { background: #41476a; }
+    #approve, #connect, #codex { background: #464183; }
+    #connect.connected, #codex.connected { background: #28503d; border-color: #5f9c76; }
+    #logs-path { width: 100%; box-sizing: border-box; }
+    #proposal, #bundle-path { overflow-wrap: break-word; }
+    #activity { margin: 0; padding-left: 18px; }
+    #activity li { margin: 5px 0; }
+    summary { cursor: pointer; font-weight: 600; }
+    details label { display: block; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>EditAI</h1>
+    <span id="connection-badge" role="status">Desligada</span>
+  </header>
+  <section class="card" aria-label="Status da conexão">
+    <div class="row"><h2>Conexão local</h2><button id="toggle">Ativar conexão</button></div>
+    <p id="status" role="status">Conexão desligada.</p>
+    <p id="client-status" role="status"></p>
+    <p id="bridge-address" class="muted">Ponte local inativa.</p>
+  </section>
+  <section class="card">
+    <h2>Conectar um app de IA</h2>
+    <p class="row"><span>Claude Desktop</span><button id="connect">Conectar ao Claude</button></p>
+    <p class="row"><span>Codex / ChatGPT Work</span><button id="codex">Conectar ao Codex</button></p>
+    <p class="row"><span>Ollama via Cherry Studio</span><button id="cherry">Copiar configuração MCP</button></p>
+    <div id="cherry-steps" hidden>
+      <p>No Cherry Studio, em <strong>Configurações → Servidores MCP</strong>, use <strong>Importar JSON</strong> e cole a configuração. Habilite <strong>EditAI</strong> no chat e selecione um modelo Ollama com suporte a ferramentas.</p>
+      <p class="muted">A configuração inclui uma chave local. Cole apenas no Cherry Studio.</p>
+    </div>
+    <div id="setup-steps" hidden>
+      <p>No Claude, abra <strong>Configurações → Aplicativo para desktop → Extensões → Gerenciar → Configurações avançadas → Instalar extensão</strong> e selecione:</p>
+      <p id="bundle-path"></p>
+    </div>
+  </section>
+  <section class="card">
+    <h2>Atividade da IA no Premiere</h2>
+    <p id="activity-empty" class="muted">Quando o EditAI receber um pedido, os passos aparecem aqui.</p>
+    <ol id="activity" aria-live="polite"></ol>
+  </section>
+  <section id="proposal" class="card" hidden>
+    <p id="marker"></p>
+    <button id="approve">Aplicar marcador</button>
+    <button id="reject">Recusar</button>
+  </section>
+  <details>
+    <summary>O que posso pedir?</summary>
+    <p>“Crie um marcador chamado Revisão aos 5 segundos.”</p>
+    <p>“Analise as pausas do áudio da sequência em ritmo rápido.”</p>
+  </details>
+  <details>
+    <summary>O que ainda não posso pedir?</summary>
+    <p>Cortes automáticos, importação de mídia, LUTs, transcrição, animações, exportação e execução de comandos livres ainda não estão disponíveis.</p>
+    <p>No ChatGPT, encaminhe para <strong>Work</strong> se o modo Chat não mostrar a ferramenta.</p>
+  </details>
+  <details>
+    <summary>Opções avançadas</summary>
+    <label><input type="checkbox" id="read-only"> Somente leitura</label>
+    <p class="muted">Permite análise de áudio e bloqueia alterações.</p>
+    <label><input type="checkbox" id="backup"> Salvar backup antes de cada edição</label>
+    <p class="muted">Salva o projeto atual e cria uma cópia .prproj na pasta local de backups. Se o backup falhar, a edição é interrompida.</p>
+    <button id="backups">Abrir backups</button>
+    <label><input type="checkbox" id="direct-edit"> Executar ações suportadas sem aprovação no painel</label>
+    <p class="muted">Os pedidos de marcador são aplicados diretamente quando a opção está ativa. Somente leitura e backup continuam valendo.</p>
+    <button id="logs">Abrir logs</button>
+    <div id="logs-location" hidden>
+      <p id="logs-result" role="status"></p>
+      <input id="logs-path" aria-label="Caminho da pasta de logs" readonly>
+    </div>
+  </details>
+  <script src="panel.js"></script>
+</body>
+</html>
+    <p><button id="audio-preset">Selecionar preset de áudio</button></p>
+    <p class="muted" id="audio-preset-status">Para analisar pausas, selecione uma vez um preset .epr do Adobe com saída WAV e somente áudio.</p>
