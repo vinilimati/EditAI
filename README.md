@@ -8,7 +8,7 @@ Controle o Adobe Premiere Pro pelo chat com Claude Desktop, Codex, ChatGPT Work 
 2. Execute o instalador e abra o Premiere Pro.
 3. Vá em **Janela → Extensões → EditAI**. Mantenha o painel aberto enquanto usa a IA.
 
-O instalador inclui a extensão CEP e o conector do Claude Desktop. O uso do painel dispensa uma instalação separada de Node.js.
+O instalador inclui a extensão CEP e o conector do Claude Desktop.
 
 [Baixar o pré-release](https://github.com/vinilimati/EditAI/releases)
 
@@ -25,10 +25,6 @@ Para testar, peça “Crie um marcador chamado Revisão aos 5 segundos na sequê
 O painel oferece consultas ao projeto, marcadores pontuais e de intervalo, análise de pausas, edição básica do projeto, modo somente leitura e backup antes de edições. A análise de pausas requer selecionar uma vez um preset WAV de áudio `.epr` exportado do Premiere ou do Adobe Media Encoder. As mídias da sequência podem estar em outros formatos compatíveis com o Premiere.
 
 Consulte o [checklist de validação](VALIDATION.md) e o [estado da implementação](IMPLEMENTATION-STATUS.md) para acompanhar os testes e os recursos em desenvolvimento. **Abrir logs** no painel abre a pasta de diagnóstico. Em caso de falha, indique a versão do Premiere, a versão do EditAI e os passos para reproduzir o problema. [Enviar feedback](https://github.com/vinilimati/EditAI/issues/new)
-
-## Desenvolvimento
-
-Com Node.js 22 ou superior, use `npm test` para verificar o código e `npm run build:cep` para gerar o painel em `dist/cep`.
 
 ## Licença
 
