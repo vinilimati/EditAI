@@ -5,6 +5,58 @@ import { runInNewContext } from "node:vm";
 
 const host = readFileSync(new URL("../cep/host.jsx", import.meta.url), "utf8");
 
+test("edição organizada cria pasta, importa mídia e altera a faixa, na sequência correta", () => {
+  const children = Object.assign([], { numItems: 0 });
+  const calls = [];
+  let muted = false;
+  const rootItem = {
+    children,
+    createBin(name) {
+      const bin = { name, type: 2 };
+      children.push(bin);
+      children.numItems++;
+      return bin;
+    }
+  };
+  const project = {
+    documentID: "project-1", rootItem,
+    activeSequence: { sequenceID: "seq-1", audioTracks: [{
+      setMute(value) { muted = value === 1; }, isMuted() { return muted; }
+    }] },
+    importFiles(paths, suppress, bin) { calls.push([paths, suppress, bin.name]); return true; }
+  };
+  const sandbox = { app: { project }, ProjectItemType: { BIN: 2 },
+    File: function (file) { this.exists = file !== "C:/missing.mp4"; } };
+  runInNewContext(host, sandbox);
+  const api = sandbox.EditAI;
+  assert.equal(api.projectEditContext(), "ok|project-1");
+  assert.match(api.applyProjectEdit("project-1", "createBin", { binName: "Brutos" }), /^ok\|/);
+  assert.match(api.applyProjectEdit("project-1", "importMedia", {
+    binName: "Brutos", files: ["C:/clip.mp4"]
+  }), /^ok\|/);
+  assert.equal(children.length, 1);
+  assert.deepEqual(calls, [[["C:/clip.mp4"], true, "Brutos"]]);
+  assert.match(api.applyProjectEdit("project-1", "importMedia", {
+    binName: "Vazia", files: ["C:/missing.mp4"]
+  }), /^error\|/);
+  assert.equal(children.length, 1);
+  assert.match(api.applyProjectEdit("project-1", "setTrackMute", {
+    sequenceId: "seq-1", track: 1, muted: true
+  }), /^ok\|/);
+  assert.equal(muted, true);
+  assert.match(api.applyProjectEdit("project-1", "setTrackMute", {
+    sequenceId: "seq-2", track: 1, muted: false
+  }), /^error\|/);
+  assert.equal(muted, true);
+  const late = { name: "Original B", start: { seconds: 8 } };
+  const early = { name: "Original A", start: { seconds: 3 } };
+  project.activeSequence.videoTracks = [{ clips: Object.assign([late, early], { numItems: 2 }) }];
+  assert.equal(api.applyProjectEdit("project-1", "renameVideoClips", {
+    sequenceId: "seq-1", track: 1, prefix: "Cena"
+  }), "ok|2 clipe(s) renomeado(s) na faixa.");
+  assert.deepEqual([early.name, late.name], ["Cena 01", "Cena 02"]);
+});
+
 test("consulta lacunas considerando a cobertura conjunta das faixas", () => {
   const track = ranges => ({ clips: Object.assign(ranges.map(([start, end]) => ({
     start: { seconds: start }, end: { seconds: end }

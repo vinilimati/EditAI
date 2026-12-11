@@ -70,6 +70,11 @@ test("o painel mostra a porta real enquanto a ponte está ativa", async t => {
     silenceTool: { name: "analisar_silencios_premiere" },
     silenceStatusTool: { name: "consultar_analise_silencios_premiere" },
     projectTool: { name: "consultar_projeto_premiere" },
+    projectEditTool: { name: "editar_projeto_premiere" },
+    cepCall: async expression => {
+      assert.equal(expression, "EditAI.projectEditContext()");
+      return "ok|project-1";
+    },
     markerBatchTool: { name: "propor_marcadores_premiere" },
     describeProject: async () => '{"sequenceCount":2}',
     silenceJobStatus: id => `Consulta: ${id}`,
@@ -163,6 +168,13 @@ test("o painel mostra a porta real enquanto a ponte está ativa", async t => {
   assert.equal(queried.result.content[0].text, "Consulta: sample-job");
   const project = await (await rpc("tools/call", { name: "consultar_projeto_premiere", arguments: {} })).json();
   assert.equal(JSON.parse(project.result.content[0].text).sequenceCount, 2);
+  elements.get("direct-edit").checked = false;
+  const proposalResult = await (await rpc("tools/call", {
+    name: "editar_projeto_premiere", arguments: { operation: "createBin", binName: "Brutos" }
+  })).json();
+  assert.match(proposalResult.result.content[0].text, /Aprove no painel/);
+  assert.match(elements.get("marker").textContent, /Criar pasta.*Brutos/);
+  sandbox.showProposal(undefined);
   sandbox.stopBridge();
   assert.equal(elements.get("codex").textContent, "Conectar ao Codex");
   assert.equal(elements.get("connect").textContent, "Conectar ao Claude");

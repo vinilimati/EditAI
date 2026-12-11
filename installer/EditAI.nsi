@@ -47,7 +47,7 @@ Section "EditAI"
   RMDir /REBOOTOK "$INSTDIR\mcp"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   WriteRegStr HKLM "${UNINSTALL_KEY}" "DisplayName" "EditAI para Premiere Pro"
-  WriteRegStr HKLM "${UNINSTALL_KEY}" "DisplayVersion" "0.2.20"
+  WriteRegStr HKLM "${UNINSTALL_KEY}" "DisplayVersion" "0.2.21"
   WriteRegStr HKLM "${UNINSTALL_KEY}" "UninstallString" '$\"$INSTDIR\Uninstall.exe$\"'
   WriteRegDWORD HKLM "${UNINSTALL_KEY}" "NoModify" 1
   WriteRegDWORD HKLM "${UNINSTALL_KEY}" "NoRepair" 1

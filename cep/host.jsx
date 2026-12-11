@@ -1,4 +1,99 @@
 var EditAI = {
+    projectEditContext: function () {
+        var project = app.project;
+        if (!project || !project.documentID) return "error|Abra um projeto do Premiere.";
+        return "ok|" + encodeURIComponent(String(project.documentID));
+    },
+
+    applyProjectEdit: function (projectId, operation, args) {
+        var project = app.project;
+        if (!project || String(project.documentID) !== projectId) return "error|O projeto ativo mudou.";
+        try {
+            if (operation === "createBin" || operation === "importMedia") {
+                var root = project.rootItem;
+                var target = root;
+                if (args.binName) {
+                    for (var i = 0; i < root.children.numItems; i++) {
+                        var item = root.children[i];
+                        if (item.type === ProjectItemType.BIN && item.name === args.binName) {
+                            target = item;
+                            break;
+                        }
+                    }
+                }
+                if (operation === "importMedia") {
+                    for (var f = 0; f < args.files.length; f++) {
+                        if (!(new File(args.files[f])).exists) return "error|Um dos arquivos informados não existe.";
+                    }
+                }
+                if (args.binName && target === root) {
+                    target = root.createBin(args.binName);
+                    if (!target) return "error|O Premiere não criou a pasta.";
+                }
+                if (operation === "createBin") return "ok|Pasta disponível no projeto.";
+                if (!project.importFiles(args.files, true, target, false)) {
+                    return "error|O Premiere não confirmou a importação. Confira se houve importação parcial.";
+                }
+                return "ok|Importação concluída.";
+            }
+            if (operation === "createSequenceFromBin") {
+                var bins = project.rootItem.children;
+                var sourceBin = null;
+                for (var b = 0; b < bins.numItems; b++) {
+                    if (bins[b].type === ProjectItemType.BIN && bins[b].name === args.binName) {
+                        if (sourceBin) return "error|Há mais de uma pasta com esse nome na raiz.";
+                        sourceBin = bins[b];
+                    }
+                }
+                if (!sourceBin) return "error|A pasta de origem não existe na raiz do projeto.";
+                for (var s = 0; s < project.sequences.numSequences; s++) {
+                    if (project.sequences[s].name === args.sequenceName) {
+                        return "error|Já existe uma sequência com esse nome.";
+                    }
+                }
+                var clips = [];
+                for (var m = 0; m < sourceBin.children.numItems; m++) {
+                    var media = sourceBin.children[m];
+                    if (media.type === ProjectItemType.CLIP && !media.isSequence() && !media.isOffline()) clips.push(media);
+                }
+                if (!clips.length) return "error|A pasta não contém clipes online.";
+                clips.sort(function (a, b) {
+                    return a.name === b.name ? 0 : a.name < b.name ? -1 : 1;
+                });
+                var created = project.createNewSequenceFromClips(args.sequenceName, clips, sourceBin);
+                if (!created || !created.sequenceID) return "error|O Premiere não confirmou a criação da sequência.";
+                return "ok|Sequência criada com " + clips.length + " clipe(s) em ordem de nome.";
+            }
+            if (operation === "setTrackMute") {
+                var sequence = project.activeSequence;
+                if (!sequence || String(sequence.sequenceID) !== args.sequenceId) return "error|A sequência ativa mudou.";
+                var track = sequence.audioTracks[args.track - 1];
+                if (!track) return "error|A faixa de áudio não existe.";
+                track.setMute(args.muted ? 1 : 0);
+                if (Boolean(track.isMuted()) !== args.muted) return "error|O Premiere não confirmou o estado da faixa.";
+                return args.muted ? "ok|Faixa silenciada." : "ok|Áudio da faixa reativado.";
+            }
+            if (operation === "renameVideoClips") {
+                var timeline = project.activeSequence;
+                if (!timeline || String(timeline.sequenceID) !== args.sequenceId) return "error|A sequência ativa mudou.";
+                var video = timeline.videoTracks[args.track - 1];
+                if (!video || !video.clips.numItems || video.clips.numItems > 100) {
+                    return "error|A faixa deve conter de 1 a 100 clipes.";
+                }
+                var ordered = [];
+                for (var c = 0; c < video.clips.numItems; c++) ordered.push(video.clips[c]);
+                ordered.sort(function (a, b) { return a.start.seconds - b.start.seconds; });
+                for (var n = 0; n < ordered.length; n++) {
+                    ordered[n].name = args.prefix + " " + (n < 9 ? "0" : "") + (n + 1);
+                }
+                return "ok|" + ordered.length + " clipe(s) renomeado(s) na faixa.";
+            }
+            return "error|Operação de projeto desconhecida.";
+        } catch (error) {
+            return "error|O Premiere não concluiu a edição. Confira o projeto antes de tentar novamente.";
+        }
+    },
+
     context: function () {
         var sequence = app.project && app.project.activeSequence;
         if (!sequence) return "error|Abra uma sequência no Premiere.";
@@ -192,10 +287,11 @@ var EditAI = {
             "|" + trackItem.start.seconds + "|" + trackItem.inPoint.seconds + "|" + trackItem.outPoint.seconds;
     },
 
-    saveForBackup: function (sequenceId) {
+    saveForBackup: function (sequenceId, projectId) {
         var project = app.project;
         var sequence = project && project.activeSequence;
-        if (!sequence || String(sequence.sequenceID) !== sequenceId) {
+        if (!project || (projectId && String(project.documentID) !== projectId) ||
+            (sequenceId !== null && (!sequence || String(sequence.sequenceID) !== sequenceId))) {
             return "error|A sequência ativa mudou. Faça um novo pedido.";
         }
         if (!project.path || !/\.prproj$/i.test(project.path)) {

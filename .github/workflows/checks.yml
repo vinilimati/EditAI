@@ -18,5 +18,3 @@ jobs:
       - run: npm test
       - run: npm run build:cep
       - run: node --check dist/cep/client/panel.js
-      - run: npm run build:premiere
-      - run: node --check dist/premiere/panel.js

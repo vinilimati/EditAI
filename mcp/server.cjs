@@ -3,7 +3,7 @@ const http = require("http");
 const readline = require("readline");
 const { sessionFile } = require("./bridge.cjs");
 const { writeDiagnostic } = require("./diagnostics.cjs");
-const { silenceTool, silenceStatusTool, projectTool, markerBatchTool } = require("./silence-tool.cjs");
+const { silenceTool, silenceStatusTool, projectTool, markerBatchTool, projectEditTool } = require("./silence-tool.cjs");
 const codex = process.argv.includes("--client=codex");
 const mcpLog = (event, code) => writeDiagnostic(codex ? "codex-mcp" : "claude-mcp", event, code);
 mcpLog("server_started");
@@ -98,7 +98,7 @@ input.on("line", async line => {
       break;
     case "tools/list":
       mcpLog("tools_listed");
-      result = { tools: [markerTool, markerBatchTool, silenceTool, silenceStatusTool, projectTool] };
+      result = { tools: [markerTool, markerBatchTool, silenceTool, silenceStatusTool, projectTool, projectEditTool] };
       try {
         void sendToPanel("/ready", {}).catch(() => mcpLog("panel_unavailable", "BRIDGE_NOT_READY"));
       } catch {
@@ -106,13 +106,13 @@ input.on("line", async line => {
       }
       break;
     case "tools/call":
-      if (![markerTool.name, markerBatchTool.name, silenceTool.name, silenceStatusTool.name, projectTool.name].includes(params?.name)) {
+      if (![markerTool.name, markerBatchTool.name, silenceTool.name, silenceStatusTool.name, projectTool.name, projectEditTool.name].includes(params?.name)) {
         write({ id, error: { code: -32602, message: "Ferramenta desconhecida" } });
         return;
       }
-      if (params.name === projectTool.name) {
+      if (params.name === projectTool.name || params.name === projectEditTool.name) {
         try {
-          const text = await sendToPanel("/project", params.arguments || {});
+          const text = await sendToPanel(params.name === projectEditTool.name ? "/project-edit" : "/project", params.arguments || {});
           result = { content: [{ type: "text", text }] };
         } catch (error) {
           result = { isError: true, content: [{ type: "text", text: error.message }] };

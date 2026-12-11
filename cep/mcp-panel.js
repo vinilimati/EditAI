@@ -16,6 +16,8 @@ const activityLabels = {
   direct_edit_requested: "Executando pedido do chat.",
   marker_applied_with_backup: "Backup criado. Marcador aplicado na sequência.",
   marker_applied: "Marcador aplicado na sequência.",
+  project_edit_applied: "Edição do projeto concluída.",
+  project_edit_failed: "O Premiere não concluiu a edição do projeto.",
   marker_failed: "O Premiere não concluiu a edição.",
   silence_analysis_started: "Buscando o áudio da sequência ativa.",
   silence_audio_render_started: "O Premiere está renderizando o áudio da sequência.",
@@ -84,7 +86,8 @@ const markerTool = {
 function showProposal(value) {
   proposal = value;
   field("proposal").hidden = !value;
-  field("marker").textContent = !value ? "" : value.actions.length === 1
+  field("approve").textContent = value?.edit ? "Aplicar edição" : "Aplicar marcadores";
+  field("marker").textContent = !value ? "" : value.edit ? value.edit.label : value.actions.length === 1
     ? formatMarker(value.actions[0].args)
     : `${value.actions.length} marcadores de silêncio na sequência.`;
 }
@@ -94,16 +97,98 @@ function formatMarker({ seconds, name, endSeconds }) {
 }
 
 async function publishMarkerPlan(plan, active) {
+  return publishEditPlan(plan, active, "marcadores");
+}
+
+async function publishEditPlan(plan, active, label) {
   if (!active()) throw new Error("Conexão interrompida.");
   if (field("read-only").checked) throw new Error("O EditAI está em modo somente leitura.");
   if (field("direct-edit").checked) {
     panelLog("direct_edit_requested");
-    return performMarker(plan);
+    return plan.edit ? performProjectEdit(plan.edit) : performMarker(plan);
   }
   showProposal(plan);
-  status("Pedido recebido do chat. Revise a proposta de marcadores.");
+  status(`Pedido recebido do chat. Revise a proposta de ${label}.`);
   panelLog("proposal_ready");
-  return "Proposta recebida. Aprove no painel EditAI para aplicar os marcadores.";
+  return `Proposta recebida. Aprove no painel EditAI para aplicar ${label}.`;
+}
+
+async function queueProjectEdit(args, active) {
+  if (field("read-only").checked) throw new Error("O EditAI está em modo somente leitura.");
+  if (busy || proposal) throw new Error("Conclua a operação atual primeiro.");
+  busy = true;
+  try {
+    const projectId = decodeURIComponent((await cepCall("EditAI.projectEditContext()")).slice(3));
+    const operation = args?.operation;
+    const payload = {};
+    let label;
+    if (operation === "createBin" || operation === "importMedia") {
+      if (args.binName !== undefined) {
+        if (typeof args.binName !== "string" || !args.binName.trim() || args.binName.length > 120) {
+          throw new Error("Informe um nome de pasta válido.");
+        }
+        payload.binName = args.binName.trim();
+      }
+      if (operation === "createBin") {
+        if (!payload.binName) throw new Error("Informe o nome da pasta do projeto.");
+        label = `Criar pasta “${payload.binName}”`;
+      } else {
+        if (!Array.isArray(args.files) || !args.files.length || args.files.length > 16 ||
+          args.files.some(file => typeof file !== "string" || !/^[a-z]:[\\/]/i.test(file) || file.includes("\0"))) {
+          throw new Error("Informe de 1 a 16 caminhos absolutos de arquivos de mídia no Windows.");
+        }
+        payload.files = [...new Set(args.files)];
+        label = `Importar: ${payload.files.map(file => path.win32.basename(file)).join(", ")}`;
+      }
+    } else if (operation === "createSequenceFromBin") {
+      if ([args.binName, args.sequenceName].some(name =>
+        typeof name !== "string" || !name.trim() || name.length > 120)) {
+        throw new Error("Informe o nome da pasta e da nova sequência.");
+      }
+      payload.binName = args.binName.trim();
+      payload.sequenceName = args.sequenceName.trim();
+      label = `Montar “${payload.sequenceName}” com os clipes de “${payload.binName}”`;
+    } else if (operation === "setTrackMute") {
+      if (!Number.isSafeInteger(args.track) || args.track < 1 || typeof args.muted !== "boolean") {
+        throw new Error("Informe a faixa de áudio e o estado de mudo.");
+      }
+      payload.sequenceId = (await readSequence()).sequence;
+      payload.track = args.track;
+      payload.muted = args.muted;
+      label = `${args.muted ? "Silenciar" : "Reativar"} A${args.track}`;
+    } else if (operation === "renameVideoClips") {
+      if (!Number.isSafeInteger(args.track) || args.track < 1 ||
+          typeof args.prefix !== "string" || !args.prefix.trim() || args.prefix.length > 100) {
+        throw new Error("Informe a faixa de vídeo e um prefixo válido.");
+      }
+      payload.sequenceId = (await readSequence()).sequence;
+      payload.track = args.track;
+      payload.prefix = args.prefix.trim();
+      label = `Renomear os clipes de V${args.track} como ${payload.prefix} 01, 02…`;
+    } else {
+      throw new Error("Operação de projeto desconhecida.");
+    }
+    return await publishEditPlan({ edit: { projectId, operation, payload, label } }, active, "edição do projeto");
+  } finally {
+    busy = false;
+  }
+}
+
+async function performProjectEdit(edit) {
+  if (field("read-only").checked) throw new Error("O EditAI está em modo somente leitura.");
+  try {
+    if (field("backup").checked) await backupForEdit(edit.payload.sequenceId, edit.projectId);
+    const params = [edit.projectId, edit.operation, edit.payload].map(value =>
+      JSON.stringify(value).replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029")).join(",");
+    const message = (await cepCall(`EditAI.applyProjectEdit(${params})`)).slice(3);
+    status(message);
+    panelLog("project_edit_applied");
+    return message;
+  } catch (error) {
+    status(error.message);
+    panelLog("project_edit_failed", error.code || "APPLY_FAILED");
+    throw error;
+  }
 }
 
 function reply(response, code, message) {
@@ -173,13 +258,14 @@ async function handleMcp(data, response, active, clientButton) {
     setClientDetected(clientButton, true);
     clientStatus(clientButton === "cherry" ? "Cherry Studio detectado nesta sessão." : "Cliente MCP HTTP detectado nesta sessão.");
     panelLog("mcp_http_detected");
-    return send({ id, result: { tools: [markerTool, markerBatchTool, silenceTool, silenceStatusTool, projectTool] } });
+    return send({ id, result: { tools: [markerTool, markerBatchTool, silenceTool, silenceStatusTool, projectTool, projectEditTool] } });
   }
   if (method !== "tools/call") return send({ id, error: { code: -32601, message: "Método desconhecido." } });
-  if (![markerTool.name, markerBatchTool.name, silenceTool.name, silenceStatusTool.name, projectTool.name].includes(params?.name)) return send({ id, error: { code: -32602, message: "Ferramenta desconhecida." } });
+  if (![markerTool.name, markerBatchTool.name, silenceTool.name, silenceStatusTool.name, projectTool.name, projectEditTool.name].includes(params?.name)) return send({ id, error: { code: -32602, message: "Ferramenta desconhecida." } });
   setClientDetected(clientButton, true);
   try {
-    const text = params.name === projectTool.name ? await describeProject(params.arguments)
+    const text = params.name === projectEditTool.name ? await queueProjectEdit(params.arguments, active)
+      : params.name === projectTool.name ? await describeProject(params.arguments)
       : params.name === silenceStatusTool.name ? silenceJobStatus(params.arguments?.jobId)
       : params.name === silenceTool.name
       ? await analyzePremiereSilence(params.arguments, active)
@@ -191,7 +277,7 @@ async function handleMcp(data, response, active, clientButton) {
 }
 
 function handleRequest(request, response, token, server) {
-  if (!["/marker", "/ready", "/mcp", "/silence", "/silence-status", "/project"].includes(request.url) ||
+  if (!["/marker", "/ready", "/mcp", "/silence", "/silence-status", "/project", "/project-edit"].includes(request.url) ||
       request.headers.authorization !== `Bearer ${token}` || request.headers.origin) {
     reply(response, 403, "Conexão local não autorizada.");
     return;
@@ -229,7 +315,8 @@ function handleRequest(request, response, token, server) {
     }
     try {
       const args = JSON.parse(data);
-      const message = request.url === "/project" ? await describeProject(args)
+      const message = request.url === "/project-edit" ? await queueProjectEdit(args, active)
+        : request.url === "/project" ? await describeProject(args)
         : request.url === "/silence-status" ? silenceJobStatus(args?.jobId)
         : request.url === "/silence"
         ? await analyzePremiereSilence(args, active)
@@ -499,7 +586,8 @@ field("approve").addEventListener("click", async () => {
   busy = true;
   panelLog("proposal_approved");
   try {
-    await performMarker(plan);
+    if (plan.edit) await performProjectEdit(plan.edit);
+    else await performMarker(plan);
   } catch {
     // performMarker has already reported the error.
   } finally {

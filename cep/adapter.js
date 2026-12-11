@@ -61,10 +61,9 @@ function backupDirectory() {
   return path.join(path.dirname(sessionFile()), "backups");
 }
 
-async function applyMarkers(approved) {
+async function backupForEdit(sequence, projectId) {
   let projectPath;
-  if (approved.backup === true) {
-    const result = await cepCall(`EditAI.saveForBackup(${JSON.stringify(approved.sequence)})`);
+    const result = await cepCall(`EditAI.saveForBackup(${JSON.stringify(sequence ?? null)}, ${JSON.stringify(projectId ?? null)})`);
     projectPath = decodeURIComponent(result.slice(3));
     try {
       const source = fs.statSync(projectPath);
@@ -83,7 +82,11 @@ async function applyMarkers(approved) {
       error.code = "PROJECT_BACKUP_FAILED";
       throw error;
     }
-  }
+  return projectPath;
+}
+
+async function applyMarkers(approved) {
+  const projectPath = approved.backup ? await backupForEdit(approved.sequence) : null;
   const entries = approved.actions.map(({ args }) => [args.seconds, args.name, args.endSeconds ?? null]);
   const argumentsJson = JSON.stringify([approved.sequence, entries, projectPath || null]);
   const argumentsSource = argumentsJson.slice(1, -1).replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");

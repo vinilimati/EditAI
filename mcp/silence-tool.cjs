@@ -49,4 +49,21 @@ const markerBatchTool = {
   }
 };
 
-module.exports = { silenceTool, silenceStatusTool, projectTool, markerBatchTool };
+const projectEditTool = {
+  name: "editar_projeto_premiere",
+  description: "Cria uma pasta, importa arquivos locais indicados pelo usuário, monta uma sequência com clipes de uma pasta da raiz em ordem de nome, renomeia clipes de uma faixa de vídeo em ordem cronológica ou altera o mudo de uma faixa de áudio. Respeita backup, aprovação e somente leitura.",
+  inputSchema: {
+    type: "object", required: ["operation"], additionalProperties: false,
+    properties: {
+      operation: { type: "string", enum: ["createBin", "importMedia", "setTrackMute", "renameVideoClips", "createSequenceFromBin"] },
+      binName: { type: "string", description: "Nome da pasta do projeto. Obrigatório para createBin e createSequenceFromBin; opcional na importação." },
+      sequenceName: { type: "string", description: "Nome da nova sequência para createSequenceFromBin." },
+      files: { type: "array", maxItems: 16, items: { type: "string" }, description: "Caminhos absolutos no Windows informados pelo usuário." },
+      track: { type: "integer", minimum: 1, description: "Número da faixa: V2 ou A2 equivale a 2 conforme a operação." },
+      prefix: { type: "string", description: "Prefixo na renomeação, por exemplo Cena." },
+      muted: { type: "boolean" }
+    }
+  }
+};
+
+module.exports = { silenceTool, silenceStatusTool, projectTool, markerBatchTool, projectEditTool };

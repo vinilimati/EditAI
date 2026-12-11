@@ -1,6 +1,6 @@
 # Integração dos módulos no EditAI
 
-A prioridade atual é o Edit Link: leitura do projeto, marcadores simples e de intervalo, organização e edição básica da timeline, áudio, inspeção de quadros e exportação. Os módulos especializados ficam em seguida. A versão 0.2.20 começa pela consulta da sequência ativa, pela duração baseada nos clipes e pelos marcadores de intervalo.
+A prioridade atual é o Edit Link: leitura do projeto, marcadores simples e de intervalo, organização e edição básica da timeline, áudio, inspeção de quadros e exportação. Os módulos especializados ficam em seguida. A versão 0.2.21 inclui consulta da sequência, marcadores de intervalo, criação de pastas, importação de arquivos, montagem de sequência a partir de uma pasta do projeto, renomeação de clipes e controle de mudo. Cortes de timeline, exportação, inspeção de quadros, efeitos, transcrição e animações ainda estão pendentes.
 
 O ZIP de referência contém oito extensões CEP independentes. Os módulos de edição que incluem `client/js/ai-port.js` expõem ações próprias a partir do painel. O EditAI mantém uma ponte MCP única e implementa as operações no próprio host do Premiere, sem depender da instalação desses painéis.
 

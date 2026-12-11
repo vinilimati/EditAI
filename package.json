@@ -6,7 +6,6 @@
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "build:premiere": "node scripts/build-premiere.mjs",
     "build:cep": "node scripts/build-premiere.mjs --cep"
   },
   "engines": { "node": ">=22" }

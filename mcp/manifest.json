@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "editai-premiere",
   "display_name": "EditAI para Premiere",
-  "version": "0.2.20",
+  "version": "0.2.21",
   "description": "Envia pedidos de marcadores ao painel local do EditAI no Premiere Pro.",
   "author": { "name": "EditAI" },
   "server": {
