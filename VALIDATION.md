@@ -1,4 +1,4 @@
-# Rodada única de validação do Edit Link
+# Validação do EditAI no Premiere Pro
 
 Instalar o pacote e o conector uma vez, quando o lote estiver pronto. Usar uma cópia do projeto com duas sequências, uma mídia desconectada, clipes sobrepostos em faixas distintas e trechos vazios conhecidos.
 
