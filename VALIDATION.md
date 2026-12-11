@@ -20,7 +20,7 @@ Instalar o pacote e o conector uma vez, quando o lote estiver pronto. Usar uma c
 
 - Destino configurado: `vinilimati/EditAI`.
 - Executar testes e build a partir de um checkout limpo. O workflow verifica código e build, sem publicar artefatos.
-- Licença definida para o código original: [Licença EditAI de Redistribuição Gratuita](LICENSE). O preset do Adobe foi removido do pacote distribuído e deve ser configurado localmente pelo usuário.
+- Licença definida para o código original: [Licença EditAI de Redistribuição Gratuita](LICENSE). O plugin deve ser configurado localmente pelo usuário.
 - Conferir que anexos, logs, certificados, chaves e instaladores de terceiros estão fora dos arquivos publicados.
 - Após a validação do lote, gerar e testar o instalador de distribuição e publicar a versão no GitHub.
 
